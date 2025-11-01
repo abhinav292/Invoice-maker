@@ -1,0 +1,60 @@
+Overview:
+Develop a web-based invoicing application that allows users to create professional invoices using customizable letterhead templates (HTML files). The system should include an admin panel to configure GST percentages, other applicable taxes, and TDS rates. While generating invoices, users can input product/service amounts or the total final price, and the system will automatically calculate taxes and provide a breakdown of all components.
+
+Key Features:
+
+Letterhead Template Management
+
+Ability to upload, store, and manage multiple letterhead templates in HTML format.
+
+Users can select a default template or switch among available templates when creating invoices.
+
+Rendering invoices dynamically using the selected HTML letterhead.
+
+Admin Panel for Tax Configuration
+
+Interface to input and update current GST percentage, tax slabs, TDS, and any other applicable tax rates.
+
+Option to enable or disable specific taxes globally or per invoice.
+
+Store historical tax rates for compliance and auditing purposes.
+
+Invoice Creation
+
+Form to enter invoice details: customer information, items/services description, quantity, unit price, discounts, taxes, etc.
+
+Users can input either:
+a) Pre-tax amounts, and the system calculates final price with tax components, or
+b) Final price inclusive of taxes, and the system back-calculates the tax and base amounts.
+
+Support for multiple line items with configurable tax applicability per item.
+
+Tax Calculation Logic
+
+Automated calculation of GST, TDS, and other taxes using the values set in the admin panel.
+
+Correct rounding and precision for all financial calculations.
+
+Display of tax breakdown and final total on the invoice preview.
+
+Invoice Management
+
+Save, edit, delete, and view existing invoices.
+
+Export invoices as PDF or print-ready formats preserving the selected letterhead style.
+
+Sequential invoice numbering with user-configurable prefixes.
+
+User Roles & Access Control
+
+Admin users to manage tax configurations and templates.
+
+Regular users with invoice creation and management rights.
+
+Additional Features (Optional)
+
+Email invoices directly to customers from the system.
+
+Reporting dashboard showing sales, tax collected, and pending invoices.
+
+Multi-currency and multi-language support.
