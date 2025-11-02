@@ -451,7 +451,7 @@ export default function Invoices() {
                 )}
                 {minAmountFilter && (
                   <Badge variant="secondary" className="gap-1">
-                    Min: ${minAmountFilter}
+                    Min: ₹{minAmountFilter}
                     <button
                       onClick={() => setMinAmountFilter("")}
                       className="ml-1 hover:bg-secondary-foreground/20 rounded-full"
@@ -462,7 +462,7 @@ export default function Invoices() {
                 )}
                 {maxAmountFilter && (
                   <Badge variant="secondary" className="gap-1">
-                    Max: ${maxAmountFilter}
+                    Max: ₹{maxAmountFilter}
                     <button
                       onClick={() => setMaxAmountFilter("")}
                       className="ml-1 hover:bg-secondary-foreground/20 rounded-full"
@@ -579,7 +579,7 @@ export default function Invoices() {
                         {new Date(invoice.invoiceDate).toLocaleDateString()}
                       </TableCell>
                       <TableCell className="text-right font-mono font-semibold">
-                        ${parseFloat(invoice.total).toFixed(2)}
+                        ₹{parseFloat(invoice.total).toFixed(2)}
                       </TableCell>
                       <TableCell>{getStatusBadge(invoice.status)}</TableCell>
                       <TableCell className="text-right">

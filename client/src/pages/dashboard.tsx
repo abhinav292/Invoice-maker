@@ -153,7 +153,7 @@ export default function Dashboard() {
                       <p className="text-sm text-muted-foreground">{invoice.customerName}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-mono font-semibold">${parseFloat(invoice.total).toFixed(2)}</p>
+                      <p className="font-mono font-semibold">₹{parseFloat(invoice.total).toFixed(2)}</p>
                       <p className="text-xs text-muted-foreground capitalize">{invoice.status}</p>
                     </div>
                   </div>

@@ -222,8 +222,8 @@ export default function InvoiceView() {
                       <tr key={item.id}>
                         <td className="py-3">{item.description}</td>
                         <td className="py-3 text-right font-mono">{parseFloat(item.quantity)}</td>
-                        <td className="py-3 text-right font-mono">${parseFloat(item.unitPrice).toFixed(2)}</td>
-                        <td className="py-3 text-right font-mono font-semibold">${parseFloat(item.amount).toFixed(2)}</td>
+                        <td className="py-3 text-right font-mono">₹{parseFloat(item.unitPrice).toFixed(2)}</td>
+                        <td className="py-3 text-right font-mono font-semibold">₹{parseFloat(item.amount).toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -236,13 +236,13 @@ export default function InvoiceView() {
             <div className="w-full max-w-sm space-y-3">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Subtotal:</span>
-                <span className="font-mono font-semibold">${parseFloat(invoice.subtotal).toFixed(2)}</span>
+                <span className="font-mono font-semibold">₹{parseFloat(invoice.subtotal).toFixed(2)}</span>
               </div>
 
               {Object.entries(taxBreakdown).map(([name, amount]) => (
                 <div key={name} className="flex justify-between text-sm">
                   <span className="text-gray-600">{name}:</span>
-                  <span className="font-mono">${amount.toFixed(2)}</span>
+                  <span className="font-mono">₹{amount.toFixed(2)}</span>
                 </div>
               ))}
 
@@ -250,14 +250,14 @@ export default function InvoiceView() {
 
               <div className="flex justify-between text-sm font-semibold">
                 <span className="text-gray-600">Total Tax:</span>
-                <span className="font-mono">${parseFloat(invoice.taxAmount).toFixed(2)}</span>
+                <span className="font-mono">₹{parseFloat(invoice.taxAmount).toFixed(2)}</span>
               </div>
 
               <Separator className="bg-gray-300" />
 
               <div className="flex justify-between text-lg font-bold">
                 <span>Total:</span>
-                <span className="font-mono">${parseFloat(invoice.total).toFixed(2)}</span>
+                <span className="font-mono">₹{parseFloat(invoice.total).toFixed(2)}</span>
               </div>
             </div>
           </div>

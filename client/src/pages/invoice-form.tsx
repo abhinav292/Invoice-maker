@@ -538,7 +538,7 @@ export default function InvoiceForm() {
                           <div>
                             <Label>Amount</Label>
                             <div className="flex h-9 items-center rounded-lg border bg-muted px-3 text-sm font-mono">
-                              ${(watchedLineItems[index]?.quantity * watchedLineItems[index]?.unitPrice || 0).toFixed(2)}
+                              ₹{(watchedLineItems[index]?.quantity * watchedLineItems[index]?.unitPrice || 0).toFixed(2)}
                             </div>
                           </div>
                         </div>
@@ -614,7 +614,7 @@ export default function InvoiceForm() {
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Subtotal</span>
                       <span className="font-mono font-medium" data-testid="text-subtotal">
-                        ${calculationPreview.subtotal.toFixed(2)}
+                        ₹{calculationPreview.subtotal.toFixed(2)}
                       </span>
                     </div>
 
@@ -622,7 +622,7 @@ export default function InvoiceForm() {
                       <div key={name} className="flex justify-between text-sm">
                         <span className="text-muted-foreground">{name}</span>
                         <span className="font-mono" data-testid={`text-tax-${name}`}>
-                          ${amount.toFixed(2)}
+                          ₹{amount.toFixed(2)}
                         </span>
                       </div>
                     ))}
@@ -632,7 +632,7 @@ export default function InvoiceForm() {
                     <div className="flex justify-between text-sm font-semibold">
                       <span className="text-muted-foreground">Total Tax</span>
                       <span className="font-mono" data-testid="text-tax-amount">
-                        ${calculationPreview.taxAmount.toFixed(2)}
+                        ₹{calculationPreview.taxAmount.toFixed(2)}
                       </span>
                     </div>
 
@@ -641,7 +641,7 @@ export default function InvoiceForm() {
                     <div className="flex justify-between">
                       <span className="font-semibold">Total</span>
                       <span className="text-2xl font-bold font-mono" data-testid="text-total">
-                        ${calculationPreview.total.toFixed(2)}
+                        ₹{calculationPreview.total.toFixed(2)}
                       </span>
                     </div>
                   </div>

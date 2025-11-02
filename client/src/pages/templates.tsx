@@ -39,15 +39,15 @@ const sampleInvoiceData = {
   dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString(),
   customerName: "Acme Corporation",
   customerEmail: "billing@acme.com",
-  customerAddress: "123 Business St, Suite 100",
-  customerPhone: "(555) 123-4567",
+  customerAddress: "123 Business Park, Sector 18, Gurugram",
+  customerPhone: "+91-9876543210",
   items: [
-    { description: "Web Development Services", quantity: 40, rate: 150, amount: 6000 },
-    { description: "UI/UX Design", quantity: 20, rate: 125, amount: 2500 },
+    { description: "Web Development Services", quantity: 40, rate: 12500, amount: 500000 },
+    { description: "UI/UX Design", quantity: 20, rate: 10000, amount: 200000 },
   ],
-  subtotal: 8500,
-  taxAmount: 850,
-  total: 9350,
+  subtotal: 700000,
+  taxAmount: 126000,
+  total: 826000,
   status: "sent",
 };
 
@@ -120,8 +120,8 @@ export default function Templates() {
             <tr style="border-bottom: 1px solid #ddd;">
               <td style="padding: 8px;">${item.description}</td>
               <td style="text-align: right; padding: 8px;">${item.quantity}</td>
-              <td style="text-align: right; padding: 8px;">$${item.rate.toFixed(2)}</td>
-              <td style="text-align: right; padding: 8px;">$${item.amount.toFixed(2)}</td>
+              <td style="text-align: right; padding: 8px;">₹${item.rate.toFixed(2)}</td>
+              <td style="text-align: right; padding: 8px;">₹${item.amount.toFixed(2)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -136,9 +136,9 @@ export default function Templates() {
     html = html.replace(/\{\{customerEmail\}\}/g, sampleInvoiceData.customerEmail);
     html = html.replace(/\{\{customerAddress\}\}/g, sampleInvoiceData.customerAddress);
     html = html.replace(/\{\{customerPhone\}\}/g, sampleInvoiceData.customerPhone);
-    html = html.replace(/\{\{subtotal\}\}/g, `$${sampleInvoiceData.subtotal.toFixed(2)}`);
-    html = html.replace(/\{\{taxAmount\}\}/g, `$${sampleInvoiceData.taxAmount.toFixed(2)}`);
-    html = html.replace(/\{\{total\}\}/g, `$${sampleInvoiceData.total.toFixed(2)}`);
+    html = html.replace(/\{\{subtotal\}\}/g, `₹${sampleInvoiceData.subtotal.toFixed(2)}`);
+    html = html.replace(/\{\{taxAmount\}\}/g, `₹${sampleInvoiceData.taxAmount.toFixed(2)}`);
+    html = html.replace(/\{\{total\}\}/g, `₹${sampleInvoiceData.total.toFixed(2)}`);
     html = html.replace(/\{\{status\}\}/g, sampleInvoiceData.status);
     html = html.replace(/\{\{itemsTable\}\}/g, itemsTableHTML);
 
