@@ -290,6 +290,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk operations
+  app.post("/api/invoices/:id/duplicate", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      const isAdminUser = user?.role === "admin";
+      
+      const existingInvoice = await storage.getInvoice(req.params.id, userId, isAdminUser);
+      if (!existingInvoice) {
+        return res.status(404).json({ message: "Invoice not found" });
+      }
+
+      // Create a copy with a new invoice number and today's date
+      const newInvoice: InsertInvoice = {
+        customerName: existingInvoice.customerName,
+        customerEmail: existingInvoice.customerEmail,
+        customerAddress: existingInvoice.customerAddress,
+        customerPhone: existingInvoice.customerPhone,
+        invoiceDate: new Date(),
+        dueDate: existingInvoice.dueDate ? new Date(new Date().getTime() + (new Date(existingInvoice.dueDate).getTime() - new Date(existingInvoice.invoiceDate).getTime())) : null,
+        calculationMode: existingInvoice.calculationMode,
+        subtotal: existingInvoice.subtotal,
+        taxAmount: existingInvoice.taxAmount,
+        total: existingInvoice.total,
+        templateId: existingInvoice.templateId,
+        taxBreakdown: existingInvoice.taxBreakdown as Record<string, number>,
+        notes: existingInvoice.notes,
+        status: "draft" as const,
+        createdBy: userId,
+      };
+
+      const newLineItems = existingInvoice.lineItems.map((item) => ({
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        amount: item.amount,
+        order: item.order,
+      }));
+
+      const duplicatedInvoice = await storage.createInvoice(newInvoice, newLineItems);
+      res.json(duplicatedInvoice);
+    } catch (error) {
+      console.error("Error duplicating invoice:", error);
+      res.status(500).json({ message: "Failed to duplicate invoice" });
+    }
+  });
+
+  app.post("/api/invoices/bulk-delete", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      const isAdminUser = user?.role === "admin";
+      const { invoiceIds } = req.body;
+
+      if (!Array.isArray(invoiceIds) || invoiceIds.length === 0) {
+        return res.status(400).json({ message: "Invalid invoice IDs" });
+      }
+
+      // Verify all invoices exist and user has access
+      for (const id of invoiceIds) {
+        const invoice = await storage.getInvoice(id, userId, isAdminUser);
+        if (!invoice) {
+          return res.status(404).json({ message: `Invoice ${id} not found` });
+        }
+      }
+
+      // Delete all invoices
+      for (const id of invoiceIds) {
+        await storage.deleteInvoice(id);
+      }
+
+      res.json({ success: true, deletedCount: invoiceIds.length });
+    } catch (error) {
+      console.error("Error bulk deleting invoices:", error);
+      res.status(500).json({ message: "Failed to bulk delete invoices" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

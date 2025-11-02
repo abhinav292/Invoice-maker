@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Search, Trash2, Eye, Edit, Download, Filter, X } from "lucide-react";
+import { Plus, Search, Trash2, Eye, Edit, Download, Filter, X, Copy, FileDown } from "lucide-react";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -56,6 +57,10 @@ export default function Invoices() {
   const [dateToFilter, setDateToFilter] = useState("");
   const [minAmountFilter, setMinAmountFilter] = useState("");
   const [maxAmountFilter, setMaxAmountFilter] = useState("");
+  
+  // Bulk selection states
+  const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(new Set());
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -103,6 +108,72 @@ export default function Invoices() {
       toast({
         title: "Error",
         description: "Failed to delete invoice",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest("POST", `/api/invoices/${id}/duplicate`);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({
+        title: "Success",
+        description: "Invoice duplicated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to duplicate invoice",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (invoiceIds: string[]) => {
+      const response = await apiRequest("POST", "/api/invoices/bulk-delete", { invoiceIds });
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({
+        title: "Success",
+        description: `${selectedInvoices.size} invoice(s) deleted successfully`,
+      });
+      setSelectedInvoices(new Set());
+      setShowBulkDeleteDialog(false);
+    },
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to delete invoices",
         variant: "destructive",
       });
     },
@@ -189,6 +260,36 @@ export default function Invoices() {
         {status}
       </Badge>
     );
+  };
+
+  // Bulk selection handlers
+  const toggleSelectInvoice = (id: string) => {
+    const newSelected = new Set(selectedInvoices);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedInvoices(newSelected);
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedInvoices.size === filteredInvoices?.length) {
+      setSelectedInvoices(new Set());
+    } else {
+      setSelectedInvoices(new Set(filteredInvoices?.map(inv => inv.id) || []));
+    }
+  };
+
+  const handleBulkDuplicate = async () => {
+    for (const id of Array.from(selectedInvoices)) {
+      await duplicateMutation.mutateAsync(id);
+    }
+    setSelectedInvoices(new Set());
+  };
+
+  const handleBulkDelete = () => {
+    bulkDeleteMutation.mutate(Array.from(selectedInvoices));
   };
 
   return (
@@ -372,6 +473,40 @@ export default function Invoices() {
                 )}
               </div>
             )}
+            {selectedInvoices.size > 0 && (
+              <div className="flex items-center gap-2 pt-2">
+                <span className="text-sm text-muted-foreground">
+                  {selectedInvoices.size} invoice(s) selected
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBulkDuplicate}
+                  disabled={duplicateMutation.isPending}
+                  data-testid="button-bulk-duplicate"
+                >
+                  <Copy className="mr-2 h-4 w-4" />
+                  Duplicate
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setShowBulkDeleteDialog(true)}
+                  data-testid="button-bulk-delete"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedInvoices(new Set())}
+                  data-testid="button-clear-selection"
+                >
+                  Clear
+                </Button>
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -406,6 +541,13 @@ export default function Invoices() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-12">
+                      <Checkbox
+                        checked={selectedInvoices.size === filteredInvoices?.length && filteredInvoices.length > 0}
+                        onCheckedChange={toggleSelectAll}
+                        data-testid="checkbox-select-all"
+                      />
+                    </TableHead>
                     <TableHead>Invoice Number</TableHead>
                     <TableHead>Customer</TableHead>
                     <TableHead>Date</TableHead>
@@ -417,6 +559,13 @@ export default function Invoices() {
                 <TableBody>
                   {filteredInvoices?.map((invoice) => (
                     <TableRow key={invoice.id} data-testid={`invoice-row-${invoice.id}`}>
+                      <TableCell>
+                        <Checkbox
+                          checked={selectedInvoices.has(invoice.id)}
+                          onCheckedChange={() => toggleSelectInvoice(invoice.id)}
+                          data-testid={`checkbox-${invoice.id}`}
+                        />
+                      </TableCell>
                       <TableCell className="font-mono font-medium">{invoice.invoiceNumber}</TableCell>
                       <TableCell>
                         <div>
@@ -444,6 +593,15 @@ export default function Invoices() {
                             <Link href={`/invoices/${invoice.id}/edit`}>
                               <Edit className="h-4 w-4" />
                             </Link>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => duplicateMutation.mutate(invoice.id)}
+                            disabled={duplicateMutation.isPending}
+                            data-testid={`button-duplicate-${invoice.id}`}
+                          >
+                            <Copy className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -479,6 +637,26 @@ export default function Invoices() {
               data-testid="button-confirm-delete"
             >
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selectedInvoices.size} Invoice(s)</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete these {selectedInvoices.size} invoice(s)? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-bulk-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBulkDelete}
+              data-testid="button-confirm-bulk-delete"
+            >
+              Delete All
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
