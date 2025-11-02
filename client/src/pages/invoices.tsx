@@ -2,13 +2,26 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Search, Trash2, Eye, Edit, Download } from "lucide-react";
+import { Plus, Search, Trash2, Eye, Edit, Download, Filter, X } from "lucide-react";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -36,6 +49,13 @@ export default function Invoices() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  
+  // Filter states
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [dateFromFilter, setDateFromFilter] = useState("");
+  const [dateToFilter, setDateToFilter] = useState("");
+  const [minAmountFilter, setMinAmountFilter] = useState("");
+  const [maxAmountFilter, setMaxAmountFilter] = useState("");
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -93,13 +113,69 @@ export default function Invoices() {
   }
 
   const filteredInvoices = invoices?.filter((invoice) => {
+    // Search filter
     const query = searchQuery.toLowerCase();
-    return (
+    const matchesSearch = 
       invoice.invoiceNumber.toLowerCase().includes(query) ||
       invoice.customerName.toLowerCase().includes(query) ||
-      invoice.customerEmail?.toLowerCase().includes(query)
-    );
+      invoice.customerEmail?.toLowerCase().includes(query);
+    
+    if (!matchesSearch) return false;
+    
+    // Status filter
+    if (statusFilter !== "all" && invoice.status !== statusFilter) {
+      return false;
+    }
+    
+    // Date range filter (only apply if invoice has a valid date)
+    if (invoice.invoiceDate) {
+      const invoiceDate = new Date(invoice.invoiceDate);
+      
+      // Ensure the date is valid
+      if (!isNaN(invoiceDate.getTime())) {
+        if (dateFromFilter) {
+          const fromDate = new Date(dateFromFilter);
+          if (invoiceDate < fromDate) return false;
+        }
+        if (dateToFilter) {
+          const toDate = new Date(dateToFilter);
+          toDate.setHours(23, 59, 59, 999); // End of day
+          if (invoiceDate > toDate) return false;
+        }
+      }
+    }
+    
+    // Amount range filter (handle string or number values)
+    if (minAmountFilter || maxAmountFilter) {
+      // Convert total to number, handling both string and numeric values
+      const totalStr = typeof invoice.total === 'string' ? invoice.total : String(invoice.total);
+      // Remove any currency symbols, commas, and whitespace
+      const cleanTotal = totalStr.replace(/[$,\s]/g, '');
+      const total = parseFloat(cleanTotal);
+      
+      // Only apply filter if we have a valid number
+      if (!isNaN(total)) {
+        if (minAmountFilter && total < parseFloat(minAmountFilter)) {
+          return false;
+        }
+        if (maxAmountFilter && total > parseFloat(maxAmountFilter)) {
+          return false;
+        }
+      }
+    }
+    
+    return true;
   });
+  
+  const hasActiveFilters = statusFilter !== "all" || dateFromFilter || dateToFilter || minAmountFilter || maxAmountFilter;
+  
+  const clearAllFilters = () => {
+    setStatusFilter("all");
+    setDateFromFilter("");
+    setDateToFilter("");
+    setMinAmountFilter("");
+    setMaxAmountFilter("");
+  };
 
   const getStatusBadge = (status: string) => {
     const variants = {
@@ -132,17 +208,170 @@ export default function Invoices() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search by invoice number, customer name, or email..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9"
-                data-testid="input-search-invoices"
-              />
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Search by invoice number, customer name, or email..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-search-invoices"
+                />
+              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" data-testid="button-filters">
+                    <Filter className="mr-2 h-4 w-4" />
+                    Filters
+                    {hasActiveFilters && (
+                      <Badge variant="default" className="ml-2 px-1 min-w-5 h-5">
+                        {[statusFilter !== "all", dateFromFilter, dateToFilter, minAmountFilter, maxAmountFilter].filter(Boolean).length}
+                      </Badge>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-80" align="end">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-semibold">Filters</h4>
+                      {hasActiveFilters && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={clearAllFilters}
+                          data-testid="button-clear-filters"
+                        >
+                          <X className="mr-1 h-3 w-3" />
+                          Clear
+                        </Button>
+                      )}
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="status-filter">Status</Label>
+                      <Select value={statusFilter} onValueChange={setStatusFilter}>
+                        <SelectTrigger id="status-filter" data-testid="select-status-filter">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Statuses</SelectItem>
+                          <SelectItem value="draft">Draft</SelectItem>
+                          <SelectItem value="sent">Sent</SelectItem>
+                          <SelectItem value="paid">Paid</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="date-from">Date From</Label>
+                      <Input
+                        id="date-from"
+                        type="date"
+                        value={dateFromFilter}
+                        onChange={(e) => setDateFromFilter(e.target.value)}
+                        data-testid="input-date-from"
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="date-to">Date To</Label>
+                      <Input
+                        id="date-to"
+                        type="date"
+                        value={dateToFilter}
+                        onChange={(e) => setDateToFilter(e.target.value)}
+                        data-testid="input-date-to"
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="min-amount">Min Amount ($)</Label>
+                      <Input
+                        id="min-amount"
+                        type="number"
+                        placeholder="0.00"
+                        value={minAmountFilter}
+                        onChange={(e) => setMinAmountFilter(e.target.value)}
+                        data-testid="input-min-amount"
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="max-amount">Max Amount ($)</Label>
+                      <Input
+                        id="max-amount"
+                        type="number"
+                        placeholder="0.00"
+                        value={maxAmountFilter}
+                        onChange={(e) => setMaxAmountFilter(e.target.value)}
+                        data-testid="input-max-amount"
+                      />
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
+            {hasActiveFilters && (
+              <div className="flex flex-wrap gap-2">
+                {statusFilter !== "all" && (
+                  <Badge variant="secondary" className="gap-1">
+                    Status: {statusFilter}
+                    <button
+                      onClick={() => setStatusFilter("all")}
+                      className="ml-1 hover:bg-secondary-foreground/20 rounded-full"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                {dateFromFilter && (
+                  <Badge variant="secondary" className="gap-1">
+                    From: {new Date(dateFromFilter).toLocaleDateString()}
+                    <button
+                      onClick={() => setDateFromFilter("")}
+                      className="ml-1 hover:bg-secondary-foreground/20 rounded-full"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                {dateToFilter && (
+                  <Badge variant="secondary" className="gap-1">
+                    To: {new Date(dateToFilter).toLocaleDateString()}
+                    <button
+                      onClick={() => setDateToFilter("")}
+                      className="ml-1 hover:bg-secondary-foreground/20 rounded-full"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                {minAmountFilter && (
+                  <Badge variant="secondary" className="gap-1">
+                    Min: ${minAmountFilter}
+                    <button
+                      onClick={() => setMinAmountFilter("")}
+                      className="ml-1 hover:bg-secondary-foreground/20 rounded-full"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+                {maxAmountFilter && (
+                  <Badge variant="secondary" className="gap-1">
+                    Max: ${maxAmountFilter}
+                    <button
+                      onClick={() => setMaxAmountFilter("")}
+                      className="ml-1 hover:bg-secondary-foreground/20 rounded-full"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                )}
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent>
