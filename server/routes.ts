@@ -7,12 +7,15 @@ import {
   insertTaxConfigSchema,
   insertInvoiceSchema,
   insertLineItemSchema,
+  insertLocalUserSchema,
   type InsertTemplate,
   type InsertTaxConfig,
   type InsertInvoice,
   type InsertLineItem,
+  type InsertLocalUser,
 } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
+import bcrypt from "bcryptjs";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -365,6 +368,135 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error bulk deleting invoices:", error);
       res.status(500).json({ message: "Failed to bulk delete invoices" });
+    }
+  });
+
+  // Admin Panel Routes
+  app.post("/api/admin/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (username === process.env.ADMIN_USERNAME && password === process.env.ADMIN_PASSWORD) {
+        req.session.adminAuth = { isAdmin: true, username };
+        res.json({ success: true, message: "Admin logged in successfully" });
+      } else {
+        res.status(401).json({ message: "Invalid credentials" });
+      }
+    } catch (error) {
+      console.error("Error during admin login:", error);
+      res.status(500).json({ message: "Login failed" });
+    }
+  });
+
+  app.post("/api/admin/logout", (req, res) => {
+    req.session.adminAuth = undefined;
+    res.json({ success: true });
+  });
+
+  app.get("/api/admin/check", (req, res) => {
+    const isAdmin = req.session?.adminAuth?.isAdmin === true;
+    res.json({ isAdmin });
+  });
+
+  // Admin middleware
+  const requireAdmin = (req: any, res: any, next: any) => {
+    if (req.session?.adminAuth?.isAdmin) {
+      next();
+    } else {
+      res.status(403).json({ message: "Admin access required" });
+    }
+  };
+
+  app.get("/api/admin/users", requireAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      // Don't send password hashes to client
+      const sanitizedUsers = users.map(({ password, ...user }) => user);
+      res.json(sanitizedUsers);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.post("/api/admin/users", requireAdmin, async (req, res) => {
+    try {
+      const validationResult = insertLocalUserSchema.safeParse(req.body);
+      
+      if (!validationResult.success) {
+        const validationError = fromZodError(validationResult.error);
+        return res.status(400).json({ message: validationError.message });
+      }
+
+      const data = validationResult.data;
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(data.email);
+      if (existingUser) {
+        return res.status(400).json({ message: "User with this email already exists" });
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(data.password, 10);
+
+      // Create user
+      const user = await storage.createLocalUser({
+        email: data.email,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        password: hashedPassword,
+        isLocalAccount: true,
+        role: data.role,
+        accountValidFrom: data.accountValidFrom ? new Date(data.accountValidFrom) : null,
+        accountValidUntil: data.accountValidUntil ? new Date(data.accountValidUntil) : null,
+        isActive: true,
+      });
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  app.put("/api/admin/users/:id", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { email, firstName, lastName, role, accountValidFrom, accountValidUntil, isActive, password } = req.body;
+
+      const updateData: any = {
+        email,
+        firstName,
+        lastName,
+        role,
+        isActive,
+        accountValidFrom: accountValidFrom ? new Date(accountValidFrom) : null,
+        accountValidUntil: accountValidUntil ? new Date(accountValidUntil) : null,
+      };
+
+      // Only update password if provided
+      if (password) {
+        updateData.password = await bcrypt.hash(password, 10);
+      }
+
+      const user = await storage.updateUser(id, updateData);
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  app.delete("/api/admin/users/:id", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteUser(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Failed to delete user" });
     }
   });
 

@@ -15,12 +15,18 @@ import InvoiceForm from "@/pages/invoice-form";
 import InvoiceView from "@/pages/invoice-view";
 import Templates from "@/pages/templates";
 import TaxSettings from "@/pages/tax-settings";
+import AdminLogin from "@/pages/admin-login";
+import AdminUsers from "@/pages/admin-users";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
   return (
     <Switch>
+      {/* Admin routes - no OIDC auth required */}
+      <Route path="/admin" component={AdminLogin} />
+      <Route path="/admin/users" component={AdminUsers} />
+      
       {isLoading || !isAuthenticated ? (
         <Route path="/" component={Landing} />
       ) : (

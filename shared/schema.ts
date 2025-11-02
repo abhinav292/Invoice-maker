@@ -33,12 +33,30 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   role: varchar("role", { length: 20 }).notNull().default("user"), // 'admin' or 'user'
+  password: varchar("password", { length: 255 }), // For local admin-created accounts
+  isLocalAccount: boolean("is_local_account").notNull().default(false), // true for admin-created accounts
+  accountValidFrom: timestamp("account_valid_from"), // Account validity start date
+  accountValidUntil: timestamp("account_valid_until"), // Account validity end date
+  isActive: boolean("is_active").notNull().default(true), // Can be disabled by admin
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+
+// Schema for creating local users via admin panel
+export const insertLocalUserSchema = z.object({
+  email: z.string().email(),
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  password: z.string().min(6),
+  role: z.enum(["user", "admin"]).default("user"),
+  accountValidFrom: z.string().optional(),
+  accountValidUntil: z.string().optional(),
+});
+
+export type InsertLocalUser = z.infer<typeof insertLocalUserSchema>;
 
 // Letterhead templates
 export const templates = pgTable("templates", {
